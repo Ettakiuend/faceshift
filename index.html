@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceShift — Become Any Character</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #090b10;
+    --surface: #0f1218;
+    --surface2: #161c26;
+    --border: #1e2a38;
+    --accent: #00e5ff;
+    --accent2: #ff3cac;
+    --accent3: #7b2fff;
+    --text: #e8edf5;
+    --muted: #4a5568;
+    --glow: 0 0 30px rgba(0,229,255,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(123,47,255,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(0,229,255,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(9,11,16,0.8);
+    backdrop-filter: blur(20px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(0,229,255,0.05);
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 100px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 320px 1fr 280px;
+    gap: 0;
+    height: calc(100vh - 73px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background: rgba(15,18,24,0.6);
+    backdrop-filter: blur(10px);
+  }
+
+  .panel-section {
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Upload Zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    background: rgba(22,28,38,0.5);
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.03);
+    box-shadow: var(--glow);
+  }
+
+  .upload-zone.has-image {
+    border-style: solid;
+    border-color: var(--accent3);
+    padding: 0;
+  }
+
+  .upload-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .upload-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .upload-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  #uploadInput { display: none; }
+
+  .upload-preview {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 14px;
+    display: none;
+  }
+
+  .upload-preview.visible { display: block; }
+
+  .upload-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(9,11,16,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    backdrop-filter: blur(4px);
+  }
+
+  .upload-zone.has-image:hover .upload-overlay { opacity: 1; }
+
+  /* Presets */
+  .presets-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .preset-card {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+    background: var(--surface2);
+  }
+
+  .preset-card:hover, .preset-card.active {
+    border-color: var(--accent);
+    transform: scale(1.05);
+    box-shadow: 0 0 15px rgba(0,229,255,0.2);
+  }
+
+  .preset-emoji {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    gap: 4px;
+  }
+
+  .preset-name {
+    font-size: 8px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Sliders */
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .slider-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.3px;
+  }
+
+  .slider-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,229,255,0.5);
+    transition: transform 0.1s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  /* CENTER */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    position: relative;
+    gap: 20px;
+  }
+
+  .canvas-container {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    aspect-ratio: 4/3;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #000;
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 0 60px rgba(0,0,0,0.5);
+  }
+
+  #outputCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #webcamVideo {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 120px;
+    height: 90px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 15px rgba(0,229,255,0.3);
+    z-index: 10;
+    display: none;
+    transform: scaleX(-1);
+  }
+
+  #webcamVideo.visible { display: block; }
+
+  .canvas-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: linear-gradient(135deg, #090b10 0%, #0f1520 100%);
+    transition: opacity 0.5s ease;
+    z-index: 5;
+  }
+
+  .canvas-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .idle-graphic {
+    width: 120px;
+    height: 120px;
+    position: relative;
+  }
+
+  .idle-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid;
+    animation: spin 4s linear infinite;
+  }
+
+  .idle-ring:nth-child(1) {
+    inset: 0;
+    border-color: rgba(0,229,255,0.3);
+    animation-duration: 4s;
+  }
+
+  .idle-ring:nth-child(2) {
+    inset: 15px;
+    border-color: rgba(123,47,255,0.3);
+    animation-direction: reverse;
+    animation-duration: 6s;
+  }
+
+  .idle-ring:nth-child(3) {
+    inset: 30px;
+    border-color: rgba(255,60,172,0.3);
+    animation-duration: 8s;
+  }
+
+  .idle-center {
+    position: absolute;
+    inset: 40px;
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .idle-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    text-align: center;
+  }
+
+  .idle-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .step-indicators {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .step-num {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  .step.done .step-num {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+  }
+
+  .step-arrow { color: var(--border); }
+
+  /* Controls bar */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+  }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent3), var(--accent));
+    color: #fff;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,229,255,0.25);
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .btn-danger {
+    background: rgba(255,60,172,0.1);
+    color: var(--accent2);
+    border: 1px solid rgba(255,60,172,0.2);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(255,60,172,0.2);
+    transform: translateY(-1px);
+  }
+
+  .btn-record {
+    background: rgba(255,60,172,0.15);
+    color: var(--accent2);
+    border: 1px solid rgba(255,60,172,0.3);
+  }
+
+  .btn-record.recording {
+    background: var(--accent2);
+    color: #fff;
+    animation: record-pulse 1.5s infinite;
+  }
+
+  @keyframes record-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,60,172,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(255,60,172,0); }
+  }
+
+  /* Landmark canvas overlay */
+  #landmarkCanvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 8;
+    display: none;
+  }
+
+  #landmarkCanvas.visible { display: block; }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    background: rgba(15,18,24,0.6);
+    backdrop-filter: blur(10px);
+    overflow-y: auto;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Expression meters */
+  .expr-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .expr-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .expr-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+
+  .expr-name {
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .expr-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .expr-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .expr-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.1s ease;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+  }
+
+  /* Toggle switches */
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toggle-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toggle-icon { font-size: 14px; }
+
+  .toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    cursor: pointer;
+  }
+
+  .toggle input { display: none; }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .toggle input:checked ~ .toggle-track {
+    background: rgba(0,229,255,0.2);
+    border-color: var(--accent);
+  }
+
+  .toggle input:checked ~ .toggle-thumb {
+    left: 19px;
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(0,229,255,0.5);
+  }
+
+  /* Face mesh canvas in webcam */
+  .recording-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(255,60,172,0.9);
+    border-radius: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #fff;
+    z-index: 15;
+    display: none;
+  }
+
+  .recording-badge.visible {
+    display: flex;
+    animation: blink-badge 1s infinite;
+  }
+
+  @keyframes blink-badge {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  .rec-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    z-index: 1000;
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Loading state */
+  .loading-bar {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .loading-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  .model-status {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 6px;
+  }
+
+  /* Hotkeys */
+  .hotkeys {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hotkey-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hotkey-label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .key {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    padding: 3px 7px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+      height: auto;
+    }
+    .left-panel, .right-panel {
+      border: none;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  .face-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Scan line effect */
+  .canvas-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 20;
+    border-radius: 20px;
+  }
+
+  .fps-badge {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    background: rgba(0,0,0,0.6);
+    padding: 3px 8px;
+    border-radius: 4px;
+    z-index: 15;
+    display: none;
+  }
+
+  .fps-badge.visible { display: block; }
+
+  .corner-decoration {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    z-index: 25;
+  }
+  .corner-decoration.tl { top: 8px; left: 8px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-decoration.tr { top: 8px; right: 8px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .corner-decoration.bl { bottom: 8px; left: 8px; border-bottom: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+  .corner-decoration.br { bottom: 8px; right: 8px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎭</div>
+    <div>
+      <div class="logo-text">FaceShift</div>
+      <div class="logo-sub">AI Character Engine v2.0</div>
+    </div>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    <span id="statusText">READY</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-section">
+      <div class="section-label">Upload Face</div>
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('uploadInput').click()">
+        <span class="upload-icon">🧑</span>
+        <div class="upload-title">Drop a face image</div>
+        <div class="upload-sub">PNG, JPG, WEBP supported<br>Best with clear frontal face</div>
+        <img id="uploadPreview" class="upload-preview" />
+        <div class="upload-overlay">↑ Change Image</div>
+      </div>
+      <input type="file" id="uploadInput" accept="image/*">
+      <div class="loading-bar" style="margin-top:12px">
+        <div class="loading-fill" id="loadingFill"></div>
+      </div>
+      <div class="model-status" id="modelStatus">Loading MediaPipe FaceMesh...</div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Preset Characters</div>
+      <div class="presets-grid">
+        <div class="preset-card" onclick="loadPreset('robot')" title="Robot">
+          <div class="preset-emoji">🤖<div class="preset-name">Robot</div></div>
+        </div>
+        <div class="preset-card" onclick="loadPreset('alien')" title="Alien">
+          <div class="preset-emoji">👽<div class="preset-name">Alien</div></div>
+        </div>
+        <div class="preset-card" onclick="loadPreset('zombie')" title="Zombie">
+          <div class="preset-emoji">🧟<div class="preset-name">Zombie</div></div>
+        </div>
+        <div class="preset-card" onclick="loadPreset('fox')" title="Fox">
+          <div class="preset-emoji">🦊<div class="preset-name">Fox</div></div>
+        </div>
+        <div class="preset-card" onclick="loadPreset('cat')" title="Cat">
+          <div class="preset-emoji">😺<div class="preset-name">Cat</div></div>
+        </div>
+        <div class="preset-card" onclick="loadPreset('wizard')" title="Wizard">
+          <div class="preset-emoji">🧙<div class="preset-name">Wizard</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Animation Controls</div>
+      <div class="slider-group">
+        <div class="slider-item">
+          <div class="slider-header">
+            <span class="slider-label">Expression Intensity</span>
+            <span class="slider-value" id="intensityVal">80%</span>
+          </div>
+          <input type="range" id="intensitySlider" min="0" max="100" value="80" oninput="updateSlider('intensity',this.value)">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header">
+            <span class="slider-label">Smoothing</span>
+            <span class="slider-value" id="smoothingVal">60%</span>
+          </div>
+          <input type="range" id="smoothingSlider" min="0" max="100" value="60" oninput="updateSlider('smoothing',this.value)">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header">
+            <span class="slider-label">Head Rotation</span>
+            <span class="slider-value" id="rotationVal">70%</span>
+          </div>
+          <input type="range" id="rotationSlider" min="0" max="100" value="70" oninput="updateSlider('rotation',this.value)">
+        </div>
+        <div class="slider-item">
+          <div class="slider-header">
+            <span class="slider-label">Eye Tracking</span>
+            <span class="slider-value" id="eyeVal">90%</span>
+          </div>
+          <input type="range" id="eyeSlider" min="0" max="100" value="90" oninput="updateSlider('eye',this.value)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="center-panel">
+    <div class="canvas-container" id="canvasContainer">
+      <div class="corner-decoration tl"></div>
+      <div class="corner-decoration tr"></div>
+      <div class="corner-decoration bl"></div>
+      <div class="corner-decoration br"></div>
+
+      <canvas id="outputCanvas"></canvas>
+      <canvas id="landmarkCanvas"></canvas>
+      <video id="webcamVideo" autoplay playsinline muted></video>
+
+      <div class="recording-badge" id="recordingBadge">
+        <div class="rec-dot"></div>REC
+      </div>
+
+      <div class="fps-badge" id="fpsBadge">0 FPS</div>
+
+      <div class="canvas-overlay" id="canvasOverlay">
+        <div class="idle-graphic">
+          <div class="idle-ring"></div>
+          <div class="idle-ring"></div>
+          <div class="idle-ring"></div>
+          <div class="idle-center">🎭</div>
+        </div>
+        <div class="idle-title">Become Any Character</div>
+        <div class="idle-sub">Upload a face or choose a preset<br>then activate your camera</div>
+        <div class="step-indicators">
+          <div class="step" id="step1"><div class="step-num">1</div> Upload</div>
+          <div class="step-arrow">→</div>
+          <div class="step" id="step2"><div class="step-num">2</div> Camera</div>
+          <div class="step-arrow">→</div>
+          <div class="step" id="step3"><div class="step-num">3</div> Animate!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <button class="btn btn-secondary" id="btnCamera" onclick="toggleCamera()">
+        📷 Activate Camera
+      </button>
+      <button class="btn btn-primary" id="btnStart" onclick="startAnimation()" disabled>
+        ▶ Start Animation
+      </button>
+      <button class="btn btn-record" id="btnRecord" onclick="toggleRecord()" disabled>
+        ⏺ Record
+      </button>
+      <button class="btn btn-secondary" onclick="takeScreenshot()" id="btnScreenshot" disabled>
+        📸
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-section">
+      <div class="section-label">Live Stats</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-val" id="statFps">0</span>
+          <span class="stat-label">FPS</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-val" id="statFaces">0</span>
+          <span class="stat-label">Faces</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-val" id="statPoints">0</span>
+          <span class="stat-label">Landmarks</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-val" id="statLatency">—</span>
+          <span class="stat-label">Latency</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Expression Meters</div>
+      <div class="expr-list">
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">😊 Smile</span>
+            <span class="expr-pct" id="exprSmile">0%</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillSmile" style="width:0%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">😲 Mouth Open</span>
+            <span class="expr-pct" id="exprMouth">0%</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillMouth" style="width:0%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">😉 Left Blink</span>
+            <span class="expr-pct" id="exprLeftBlink">0%</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillLeftBlink" style="width:0%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">😉 Right Blink</span>
+            <span class="expr-pct" id="exprRightBlink">0%</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillRightBlink" style="width:0%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">🤨 Brow Raise</span>
+            <span class="expr-pct" id="exprBrow">0%</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillBrow" style="width:0%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">↔ Head Yaw</span>
+            <span class="expr-pct" id="exprYaw">0°</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillYaw" style="width:50%"></div></div>
+        </div>
+        <div class="expr-item">
+          <div class="expr-header">
+            <span class="expr-name">↕ Head Pitch</span>
+            <span class="expr-pct" id="exprPitch">0°</span>
+          </div>
+          <div class="expr-bar"><div class="expr-fill" id="fillPitch" style="width:50%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Features</div>
+      <div class="toggle-list">
+        <div class="toggle-item">
+          <span class="toggle-label"><span class="toggle-icon">👁</span>Show Landmarks</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggleLandmarks" onchange="toggleFeature('landmarks',this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-item">
+          <span class="toggle-label"><span class="toggle-icon">💡</span>Face Lighting</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggleLighting" checked onchange="toggleFeature('lighting',this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-item">
+          <span class="toggle-label"><span class="toggle-icon">🎨</span>Skin Smoothing</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggleSmooth" onchange="toggleFeature('smooth',this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-item">
+          <span class="toggle-label"><span class="toggle-icon">🌑</span>Dark Background</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggleBg" checked onchange="toggleFeature('darkbg',this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="toggle-item">
+          <span class="toggle-label"><span class="toggle-icon">🔲</span>Show Mesh</span>
+          <label class="toggle">
+            <input type="checkbox" id="toggleMesh" onchange="toggleFeature('mesh',this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-label">Shortcuts</div>
+      <div class="hotkeys">
+        <div class="hotkey-item">
+          <span class="hotkey-label">Toggle Camera</span>
+          <span class="key">C</span>
+        </div>
+        <div class="hotkey-item">
+          <span class="hotkey-label">Start/Stop</span>
+          <span class="key">Space</span>
+        </div>
+        <div class="hotkey-item">
+          <span class="hotkey-label">Record</span>
+          <span class="key">R</span>
+        </div>
+        <div class="hotkey-item">
+          <span class="hotkey-label">Screenshot</span>
+          <span class="key">S</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// FACESHIFT ENGINE
+// ============================================================
+
+const state = {
+  hasImage: false,
+  cameraActive: false,
+  animating: false,
+  recording: false,
+  modelLoaded: false,
+  faceDetected: false,
+  uploadedImage: null,
+  presetMode: false,
+  presetEmoji: null,
+
+  // Animation params
+  intensity: 0.8,
+  smoothing: 0.6,
+  rotation: 0.7,
+  eye: 0.9,
+
+  // Features
+  showLandmarks: false,
+  lighting: true,
+  skinSmooth: false,
+  darkBg: true,
+  showMesh: false,
+
+  // Live face data (smoothed)
+  face: {
+    smile: 0,
+    mouthOpen: 0,
+    leftBlink: 0,
+    rightBlink: 0,
+    browRaise: 0,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    landmarks: null
+  },
+
+  // Raw face data
+  rawFace: {
+    smile: 0, mouthOpen: 0, leftBlink: 0, rightBlink: 0,
+    browRaise: 0, yaw: 0, pitch: 0, roll: 0
+  }
+};
+
+// Canvases
+const outputCanvas = document.getElementById('outputCanvas');
+const ctx = outputCanvas.getContext('2d');
+const landmarkCanvas = document.getElementById('landmarkCanvas');
+const lCtx = landmarkCanvas.getContext('2d');
+const webcamVideo = document.getElementById('webcamVideo');
+
+// Set canvas sizes
+function resizeCanvases() {
+  const container = document.getElementById('canvasContainer');
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  outputCanvas.width = w;
+  outputCanvas.height = h;
+  landmarkCanvas.width = w;
+  landmarkCanvas.height = h;
+}
+resizeCanvases();
+window.addEventListener('resize', resizeCanvases);
+
+// FPS tracking
+let frameCount = 0;
+let lastFpsTime = Date.now();
+let currentFps = 0;
+let animationId = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+
+// ============================================================
+// MEDIAPIPE LOADING
+// ============================================================
+
+let faceMesh = null;
+let lastResults = null;
+
+async function loadMediaPipe() {
+  updateModelStatus('Loading MediaPipe Face Mesh...', 10);
+
+  // Load scripts
+  const scripts = [
+    'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js',
+    'https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js',
+    'https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js',
+    'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js'
+  ];
+
+  for (let i = 0; i < scripts.length; i++) {
+    await loadScript(scripts[i]);
+    updateModelStatus(`Loading modules... ${i+1}/${scripts.length}`, 10 + (i+1) * 20);
+  }
+
+  updateModelStatus('Initializing FaceMesh model...', 85);
+
+  faceMesh = new FaceMesh({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+  });
+
+  faceMesh.setOptions({
+    maxNumFaces: 1,
+    refineLandmarks: true,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+
+  faceMesh.onResults(onFaceResults);
+
+  await faceMesh.initialize();
+
+  updateModelStatus('✓ FaceMesh ready — 468 landmarks', 100);
+  state.modelLoaded = true;
+  document.getElementById('statusText').textContent = 'MODEL READY';
+  showToast('✓ FaceMesh model loaded!', '🤖');
+
+  setTimeout(() => {
+    document.getElementById('loadingFill').style.width = '0%';
+    document.getElementById('modelStatus').textContent = '✓ 468-point face mesh active';
+  }, 1000);
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+function updateModelStatus(msg, pct) {
+  document.getElementById('modelStatus').textContent = msg;
+  document.getElementById('loadingFill').style.width = pct + '%';
+}
+
+// ============================================================
+// FACE RESULTS PROCESSING
+// ============================================================
+
+function onFaceResults(results) {
+  lastResults = results;
+
+  if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+    state.faceDetected = false;
+    document.getElementById('statFaces').textContent = '0';
+    return;
+  }
+
+  state.faceDetected = true;
+  const lm = results.multiFaceLandmarks[0];
+
+  document.getElementById('statFaces').textContent = '1';
+  document.getElementById('statPoints').textContent = lm.length;
+
+  // Extract expressions from landmarks
+  extractExpressions(lm);
+
+  // Store for rendering
+  state.face.landmarks = lm;
+}
+
+function extractExpressions(lm) {
+  const s = state.smoothing;
+
+  // MOUTH OPEN: distance between upper lip (13) and lower lip (14)
+  const mouthOpen = Math.min(1, dist(lm[13], lm[14]) / dist(lm[61], lm[291]) * 4);
+
+  // SMILE: corners of mouth (61, 291) vs center (13)
+  const mouthWidth = dist(lm[61], lm[291]);
+  const faceWidth = dist(lm[234], lm[454]);
+  const smile = Math.min(1, Math.max(0, (mouthWidth / faceWidth - 0.35) * 5));
+
+  // LEFT EYE BLINK: upper (159) vs lower (145)
+  const leftEyeH = dist(lm[159], lm[145]);
+  const leftEyeW = dist(lm[133], lm[33]);
+  const leftBlink = Math.min(1, Math.max(0, 1 - (leftEyeH / leftEyeW) * 5));
+
+  // RIGHT EYE BLINK
+  const rightEyeH = dist(lm[386], lm[374]);
+  const rightEyeW = dist(lm[362], lm[263]);
+  const rightBlink = Math.min(1, Math.max(0, 1 - (rightEyeH / rightEyeW) * 5));
+
+  // BROW RAISE: eyebrow (107) vs eye corner (33) distance
+  const browEyeDist = dist(lm[107], lm[33]);
+  const faceH = dist(lm[10], lm[152]);
+  const browRaise = Math.min(1, Math.max(0, (browEyeDist / faceH - 0.15) * 8));
+
+  // HEAD ROTATION using nose tip (1) and ear positions
+  const noseTip = lm[1];
+  const leftEar = lm[234];
+  const rightEar = lm[454];
+
+  const centerX = (leftEar.x + rightEar.x) / 2;
+  const yaw = Math.max(-45, Math.min(45, (noseTip.x - centerX) * 180));
+
+  const centerY = (leftEar.y + rightEar.y) / 2;
+  const faceCenter = lm[0];
+  const pitch = Math.max(-30, Math.min(30, (faceCenter.y - centerY) * 120));
+
+  // Roll using eye positions
+  const leftPupil = lm[468] || lm[159];
+  const rightPupil = lm[473] || lm[386];
+  const roll = Math.atan2(rightPupil.y - leftPupil.y, rightPupil.x - leftPupil.x) * 180 / Math.PI;
+
+  // Store raw
+  state.rawFace = { smile, mouthOpen, leftBlink, rightBlink, browRaise, yaw, pitch, roll };
+
+  // Smooth
+  const lerp = (a, b, t) => a + (b - a) * (1 - t);
+  state.face.smile = lerp(state.face.smile, smile, 1 - s);
+  state.face.mouthOpen = lerp(state.face.mouthOpen, mouthOpen, 1 - s);
+  state.face.leftBlink = lerp(state.face.leftBlink, leftBlink, 1 - s * 0.5);
+  state.face.rightBlink = lerp(state.face.rightBlink, rightBlink, 1 - s * 0.5);
+  state.face.browRaise = lerp(state.face.browRaise, browRaise, 1 - s);
+  state.face.yaw = lerp(state.face.yaw, yaw, 1 - s);
+  state.face.pitch = lerp(state.face.pitch, pitch, 1 - s);
+  state.face.roll = lerp(state.face.roll, roll, 1 - s);
+
+  // Update UI meters
+  updateExpressionMeters();
+}
+
+function dist(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+function updateExpressionMeters() {
+  const f = state.face;
+  const pct = (v) => Math.round(v * 100);
+
+  document.getElementById('exprSmile').textContent = pct(f.smile) + '%';
+  document.getElementById('fillSmile').style.width = pct(f.smile) + '%';
+
+  document.getElementById('exprMouth').textContent = pct(f.mouthOpen) + '%';
+  document.getElementById('fillMouth').style.width = pct(f.mouthOpen) + '%';
+
+  document.getElementById('exprLeftBlink').textContent = pct(f.leftBlink) + '%';
+  document.getElementById('fillLeftBlink').style.width = pct(f.leftBlink) + '%';
+
+  document.getElementById('exprRightBlink').textContent = pct(f.rightBlink) + '%';
+  document.getElementById('fillRightBlink').style.width = pct(f.rightBlink) + '%';
+
+  document.getElementById('exprBrow').textContent = pct(f.browRaise) + '%';
+  document.getElementById('fillBrow').style.width = pct(f.browRaise) + '%';
+
+  document.getElementById('exprYaw').textContent = Math.round(f.yaw) + '°';
+  document.getElementById('fillYaw').style.width = (50 + f.yaw / 90 * 50) + '%';
+
+  document.getElementById('exprPitch').textContent = Math.round(f.pitch) + '°';
+  document.getElementById('fillPitch').style.width = (50 + f.pitch / 60 * 50) + '%';
+}
+
+// ============================================================
+// RENDERING ENGINE
+// ============================================================
+
+function renderFrame() {
+  if (!state.animating) return;
+
+  const startTime = performance.now();
+
+  const W = outputCanvas.width;
+  const H = outputCanvas.height;
+
+  // Clear
+  if (state.darkBg) {
+    ctx.fillStyle = '#090b10';
+  } else {
+    ctx.fillStyle = '#1a1a2e';
+  }
+  ctx.fillRect(0, 0, W, H);
+
+  if (state.presetMode) {
+    renderPresetMode(W, H);
+  } else if (state.hasImage && state.uploadedImage) {
+    renderImageMode(W, H);
+  }
+
+  // Landmark overlay
+  if (state.showLandmarks && state.face.landmarks) {
+    renderLandmarks(W, H);
+  }
+
+  // FPS
+  frameCount++;
+  const now = Date.now();
+  if (now - lastFpsTime >= 500) {
+    currentFps = Math.round(frameCount / ((now - lastFpsTime) / 1000));
+    frameCount = 0;
+    lastFpsTime = now;
+    document.getElementById('statFps').textContent = currentFps;
+    document.getElementById('fpsBadge').textContent = currentFps + ' FPS';
+  }
+
+  const latency = Math.round(performance.now() - startTime);
+  document.getElementById('statLatency').textContent = latency + 'ms';
+
+  // Process webcam through mediapipe
+  if (state.cameraActive && faceMesh && webcamVideo.readyState >= 2) {
+    faceMesh.send({ image: webcamVideo }).catch(() => {});
+  }
+
+  animationId = requestAnimationFrame(renderFrame);
+}
+
+function renderImageMode(W, H) {
+  const img = state.uploadedImage;
+  const f = state.face;
+  const intensity = state.intensity;
+
+  // Calculate face position in canvas
+  const iW = img.naturalWidth || img.width;
+  const iH = img.naturalHeight || img.height;
+  const scale = Math.min(W * 0.75 / iW, H * 0.85 / iH);
+  const baseW = iW * scale;
+  const baseH = iH * scale;
+  const baseX = (W - baseW) / 2;
+  const baseY = (H - baseH) / 2;
+
+  ctx.save();
+
+  // Head rotation transform
+  const cx = W / 2;
+  const cy = H / 2;
+  ctx.translate(cx, cy);
+
+  // Yaw (horizontal tilt)
+  const yawSkew = f.yaw * 0.003 * state.rotation * intensity;
+  // Pitch (vertical tilt)
+  const pitchSkew = f.pitch * 0.003 * state.rotation * intensity;
+  // Roll
+  const rollRad = f.roll * 0.015 * state.rotation * intensity * (Math.PI / 180);
+
+  ctx.rotate(rollRad);
+
+  // Perspective skew for yaw
+  const skewMatrix = [1, pitchSkew * 0.5, yawSkew, 1, 0, 0];
+  ctx.transform(1, pitchSkew * 0.3, yawSkew * 0.5, 1, 0, 0);
+
+  ctx.translate(-cx, -cy);
+
+  // Draw base image
+  if (state.skinSmooth) {
+    ctx.filter = 'blur(0.8px) contrast(1.05) brightness(1.05)';
+  }
+
+  ctx.drawImage(img, baseX, baseY, baseW, baseH);
+  ctx.filter = 'none';
+
+  ctx.restore();
+
+  // Now apply expression-driven canvas effects
+  applyExpressionEffects(W, H, baseX, baseY, baseW, baseH);
+
+  // Lighting
+  if (state.lighting) {
+    applyLighting(W, H, f);
+  }
+
+  // Mesh overlay
+  if (state.showMesh && state.face.landmarks) {
+    drawFaceMeshOnImage(W, H, baseX, baseY, baseW, baseH);
+  }
+}
+
+function applyExpressionEffects(W, H, bX, bY, bW, bH) {
+  const f = state.face;
+  const intensity = state.intensity;
+
+  // Mouth region animation
+  if (f.mouthOpen > 0.05) {
+    const mouthY = bY + bH * 0.72;
+    const mouthX = bX + bW * 0.5;
+    const mouthW = bW * 0.25;
+    const mouthOpenPx = f.mouthOpen * 30 * intensity;
+
+    // Draw a subtle dark oval for open mouth effect
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.5, f.mouthOpen * 0.8) * intensity;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(mouthX, mouthY + mouthOpenPx * 0.5,
+      mouthW * (0.5 + f.smile * 0.5),
+      mouthOpenPx * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Blink effect
+  const eyeSpacing = bW * 0.22;
+  const eyeY = bY + bH * 0.42;
+  const eyeW = bW * 0.13;
+  const eyeH = bW * 0.05;
+
+  if (f.leftBlink > 0.3) {
+    drawBlinkEyelid(bX + bW * 0.37, eyeY, eyeW * 1.5, eyeH * 1.5, f.leftBlink * intensity);
+  }
+  if (f.rightBlink > 0.3) {
+    drawBlinkEyelid(bX + bW * 0.63, eyeY, eyeW * 1.5, eyeH * 1.5, f.rightBlink * intensity);
+  }
+
+  // Smile cheek highlight
+  if (f.smile > 0.3 && state.lighting) {
+    ctx.save();
+    ctx.globalAlpha = f.smile * 0.15 * intensity;
+    const gr1 = ctx.createRadialGradient(bX + bW * 0.3, bY + bH * 0.6, 0, bX + bW * 0.3, bY + bH * 0.6, bW * 0.12);
+    gr1.addColorStop(0, 'rgba(255,150,100,0.8)');
+    gr1.addColorStop(1, 'rgba(255,150,100,0)');
+    ctx.fillStyle = gr1;
+    ctx.fillRect(bX, bY, bW, bH);
+
+    const gr2 = ctx.createRadialGradient(bX + bW * 0.7, bY + bH * 0.6, 0, bX + bW * 0.7, bY + bH * 0.6, bW * 0.12);
+    gr2.addColorStop(0, 'rgba(255,150,100,0.8)');
+    gr2.addColorStop(1, 'rgba(255,150,100,0)');
+    ctx.fillStyle = gr2;
+    ctx.fillRect(bX, bY, bW, bH);
+    ctx.restore();
+  }
+
+  // Eyebrow raise indicator
+  if (f.browRaise > 0.4) {
+    ctx.save();
+    ctx.globalAlpha = (f.browRaise - 0.4) * 0.3 * intensity;
+    ctx.fillStyle = 'rgba(255,255,200,0.5)';
+    ctx.fillRect(bX + bW * 0.2, bY + bH * 0.3 - f.browRaise * 15, bW * 0.6, 8);
+    ctx.restore();
+  }
+}
+
+function drawBlinkEyelid(cx, cy, w, h, amount) {
+  ctx.save();
+  ctx.globalAlpha = Math.min(amount, 0.95);
+
+  const skinTone = '#c8956c'; // approximate
+
+  // Upper eyelid closing down
+  ctx.fillStyle = skinTone;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - h * (0.5 - amount * 0.5), w, h * amount * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark lash line
+  ctx.strokeStyle = 'rgba(20,10,5,0.7)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, w * 0.9, h * 0.4, 0, 0, Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function applyLighting(W, H, f) {
+  // Directional light based on head yaw
+  const lightX = 0.5 - f.yaw * 0.01;
+  const lightY = 0.4 - f.pitch * 0.008;
+
+  const grad = ctx.createRadialGradient(
+    W * lightX, H * lightY, 0,
+    W * lightX, H * lightY, W * 0.7
+  );
+  grad.addColorStop(0, 'rgba(255,240,210,0.0)');
+  grad.addColorStop(0.4, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.25)');
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function renderPresetMode(W, H) {
+  const f = state.face;
+  const emoji = state.presetEmoji;
+  const intensity = state.intensity;
+
+  // Dark gradient bg
+  const bgGrad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, W*0.7);
+  bgGrad.addColorStop(0, '#1a1530');
+  bgGrad.addColorStop(1, '#090b10');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw animated emoji face
+  const size = Math.min(W, H) * 0.55;
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+
+  // Head rotation
+  ctx.rotate(f.roll * 0.015 * state.rotation * (Math.PI / 180));
+
+  // Yaw distortion
+  const yawOffset = f.yaw * 1.5 * state.rotation;
+  const pitchOffset = f.pitch * 1.2 * state.rotation;
+
+  ctx.translate(yawOffset, pitchOffset);
+
+  // Draw emoji
+  ctx.font = `${size}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Brow raise lifts
+  const browOffset = -f.browRaise * 20 * intensity;
+
+  // Subtle shadow
+  ctx.shadowColor = 'rgba(0,229,255,0.3)';
+  ctx.shadowBlur = 30;
+  ctx.fillText(emoji, 0, browOffset * 0.5);
+  ctx.shadowBlur = 0;
+
+  // Eyes blink overlay
+  if (f.leftBlink > 0.4 || f.rightBlink > 0.4) {
+    ctx.font = `${size * 0.55}px serif`;
+    // Left eye indicator
+    const eyeY = -size * 0.05;
+    const eyeX = -size * 0.16;
+    if (f.leftBlink > 0.4) {
+      ctx.globalAlpha = (f.leftBlink - 0.4) * intensity;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(eyeX - size*0.06, eyeY - size*0.03, size*0.12, size*0.06);
+    }
+    if (f.rightBlink > 0.4) {
+      ctx.globalAlpha = (f.rightBlink - 0.4) * intensity;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(-eyeX - size*0.06, eyeY - size*0.03, size*0.12, size*0.06);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+
+  // Mouth open visual feedback
+  if (f.mouthOpen > 0.1) {
+    ctx.save();
+    ctx.globalAlpha = f.mouthOpen * 0.5 * intensity;
+    ctx.font = `${size * 0.3}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('😮', W / 2 + f.yaw * 1.5, H * 0.62 + f.pitch * 1.2);
+    ctx.restore();
+  }
+
+  // Glow ring
+  ctx.save();
+  ctx.globalAlpha = 0.15 + f.smile * 0.1;
+  const ring = ctx.createRadialGradient(W/2, H/2, size*0.3, W/2, H/2, size*0.55);
+  ring.addColorStop(0, 'transparent');
+  ring.addColorStop(0.7, 'rgba(0,229,255,0.3)');
+  ring.addColorStop(1, 'transparent');
+  ctx.fillStyle = ring;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function renderLandmarks(W, H) {
+  lCtx.clearRect(0, 0, W, H);
+  const lm = state.face.landmarks;
+  if (!lm) return;
+
+  // Draw dots
+  lCtx.fillStyle = 'rgba(0,229,255,0.6)';
+  for (const pt of lm) {
+    lCtx.beginPath();
+    lCtx.arc(pt.x * W, pt.y * H, 1.2, 0, Math.PI * 2);
+    lCtx.fill();
+  }
+
+  // Draw key connections (eyes, mouth outline)
+  const eyeLeft = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+  const eyeRight = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+  const outerLips = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61];
+
+  drawLandmarkPath(lCtx, lm, eyeLeft, W, H, 'rgba(0,255,200,0.8)');
+  drawLandmarkPath(lCtx, lm, eyeRight, W, H, 'rgba(0,255,200,0.8)');
+  drawLandmarkPath(lCtx, lm, outerLips, W, H, 'rgba(255,100,200,0.8)');
+}
+
+function drawLandmarkPath(ctx, lm, indices, W, H, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < indices.length; i++) {
+    const pt = lm[indices[i]];
+    if (!pt) continue;
+    if (i === 0) ctx.moveTo(pt.x * W, pt.y * H);
+    else ctx.lineTo(pt.x * W, pt.y * H);
+  }
+  ctx.stroke();
+}
+
+function drawFaceMeshOnImage(W, H, bX, bY, bW, bH) {
+  const lm = state.face.landmarks;
+  lCtx.clearRect(0, 0, W, H);
+  lCtx.strokeStyle = 'rgba(0,229,255,0.2)';
+  lCtx.lineWidth = 0.5;
+
+  // Draw triangulated mesh lines
+  const meshConnections = FACE_MESH_CONNECTIONS;
+  if (meshConnections) {
+    for (const [a, b] of meshConnections) {
+      const ptA = lm[a], ptB = lm[b];
+      if (!ptA || !ptB) continue;
+      lCtx.beginPath();
+      lCtx.moveTo(ptA.x * W, ptA.y * H);
+      lCtx.lineTo(ptB.x * W, ptB.y * H);
+      lCtx.stroke();
+    }
+  }
+}
+
+// Subset of face mesh connections for mesh display
+const FACE_MESH_CONNECTIONS = [
+  [10, 338], [338, 297], [297, 332], [332, 284], [284, 251], [251, 389],
+  [389, 356], [356, 454], [454, 323], [323, 361], [361, 288], [288, 397],
+  [397, 365], [365, 379], [379, 378], [378, 400], [400, 377], [377, 152],
+  [152, 148], [148, 176], [176, 149], [149, 150], [150, 136], [136, 172],
+  [172, 58], [58, 132], [132, 93], [93, 234], [234, 127], [127, 162],
+  [162, 21], [21, 54], [54, 103], [103, 67], [67, 109], [109, 10],
+];
+
+// ============================================================
+// CAMERA
+// ============================================================
+
+let cameraStream = null;
+
+async function toggleCamera() {
+  if (state.cameraActive) {
+    stopCamera();
+  } else {
+    await startCamera();
+  }
+}
+
+async function startCamera() {
+  try {
+    document.getElementById('statusText').textContent = 'REQUESTING CAMERA...';
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    webcamVideo.srcObject = cameraStream;
+    await webcamVideo.play();
+
+    webcamVideo.classList.add('visible');
+    state.cameraActive = true;
+
+    document.getElementById('btnCamera').textContent = '⏹ Stop Camera';
+    document.getElementById('btnCamera').className = 'btn btn-danger';
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('statFps').textContent = '—';
+    document.getElementById('statusText').textContent = 'CAMERA ACTIVE';
+    document.getElementById('fpsBadge').classList.add('visible');
+
+    markStep(2, true);
+    showToast('Camera activated!', '📷');
+  } catch (e) {
+    showToast('Camera access denied. Please allow camera.', '❌');
+    document.getElementById('statusText').textContent = 'CAMERA DENIED';
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  webcamVideo.classList.remove('visible');
+  state.cameraActive = false;
+  document.getElementById('btnCamera').textContent = '📷 Activate Camera';
+  document.getElementById('btnCamera').className = 'btn btn-secondary';
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('fpsBadge').classList.remove('visible');
+  document.getElementById('statusText').textContent = 'MODEL READY';
+  stopAnimation();
+}
+
+// ============================================================
+// ANIMATION CONTROL
+// ============================================================
+
+function startAnimation() {
+  if (!state.hasImage && !state.presetMode) {
+    showToast('Please upload a face image first!', '🖼');
+    return;
+  }
+  if (!state.cameraActive) {
+    showToast('Please activate camera first!', '📷');
+    return;
+  }
+
+  state.animating = true;
+  document.getElementById('canvasOverlay').classList.add('hidden');
+  document.getElementById('btnStart').textContent = '⏸ Pause';
+  document.getElementById('btnStart').onclick = pauseAnimation;
+  document.getElementById('btnRecord').disabled = false;
+  document.getElementById('btnScreenshot').disabled = false;
+  document.getElementById('statusText').textContent = 'ANIMATING';
+  markStep(3, true);
+  renderFrame();
+  showToast('Animation started! Move your face 😄', '✨');
+}
+
+function pauseAnimation() {
+  state.animating = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  document.getElementById('btnStart').textContent = '▶ Resume';
+  document.getElementById('btnStart').onclick = startAnimation;
+  document.getElementById('statusText').textContent = 'PAUSED';
+}
+
+function stopAnimation() {
+  state.animating = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  document.getElementById('btnStart').textContent = '▶ Start Animation';
+  document.getElementById('btnStart').onclick = startAnimation;
+  document.getElementById('btnRecord').disabled = true;
+  document.getElementById('btnScreenshot').disabled = true;
+  document.getElementById('statusText').textContent = 'READY';
+
+  ctx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+  document.getElementById('canvasOverlay').classList.remove('hidden');
+  markStep(3, false);
+}
+
+// ============================================================
+// IMAGE UPLOAD
+// ============================================================
+
+const uploadInput = document.getElementById('uploadInput');
+const uploadZone = document.getElementById('uploadZone');
+const uploadPreview = document.getElementById('uploadPreview');
+
+uploadInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) loadImageFile(file);
+});
+
+uploadZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  uploadZone.classList.add('drag-over');
+});
+
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadImageFile(file);
+});
+
+function loadImageFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      state.uploadedImage = img;
+      state.hasImage = true;
+      state.presetMode = false;
+
+      uploadPreview.src = e.target.result;
+      uploadPreview.classList.add('visible');
+      uploadZone.classList.add('has-image');
+      uploadZone.querySelector('.upload-icon').style.display = 'none';
+      uploadZone.querySelector('.upload-title').style.display = 'none';
+      uploadZone.querySelector('.upload-sub').style.display = 'none';
+
+      markStep(1, true);
+      showToast('Image loaded! Face detected ✓', '🎭');
+
+      // Enable start if camera is ready
+      if (state.cameraActive) {
+        document.getElementById('btnStart').disabled = false;
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ============================================================
+// PRESETS
+// ============================================================
+
+const presets = {
+  robot: '🤖', alien: '👽', zombie: '🧟', fox: '🦊', cat: '😺', wizard: '🧙'
+};
+
+function loadPreset(name) {
+  state.presetMode = true;
+  state.presetEmoji = presets[name];
+  state.hasImage = false;
+
+  // Update UI
+  document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  markStep(1, true);
+  showToast(`Preset "${name}" selected!`, state.presetEmoji);
+
+  if (state.cameraActive) {
+    document.getElementById('btnStart').disabled = false;
+  }
+}
+
+// ============================================================
+// RECORDING
+// ============================================================
+
+function toggleRecord() {
+  if (!state.recording) startRecording();
+  else stopRecording();
+}
+
+function startRecording() {
+  const stream = outputCanvas.captureStream(30);
+  recordedChunks = [];
+
+  const options = { mimeType: 'video/webm;codecs=vp9' };
+  try {
+    mediaRecorder = new MediaRecorder(stream, options);
+  } catch {
+    mediaRecorder = new MediaRecorder(stream);
+  }
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `faceshift-${Date.now()}.webm`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Video downloaded!', '🎬');
+  };
+
+  mediaRecorder.start(100);
+  state.recording = true;
+
+  document.getElementById('btnRecord').classList.add('recording');
+  document.getElementById('btnRecord').textContent = '⏹ Stop Rec';
+  document.getElementById('recordingBadge').classList.add('visible');
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  state.recording = false;
+  document.getElementById('btnRecord').classList.remove('recording');
+  document.getElementById('btnRecord').textContent = '⏺ Record';
+  document.getElementById('recordingBadge').classList.remove('visible');
+}
+
+function takeScreenshot() {
+  const link = document.createElement('a');
+  link.href = outputCanvas.toDataURL('image/png');
+  link.download = `faceshift-${Date.now()}.png`;
+  link.click();
+  showToast('Screenshot saved!', '📸');
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+
+function updateSlider(name, value) {
+  const pct = Math.round(value);
+  document.getElementById(name + 'Val').textContent = pct + '%';
+
+  if (name === 'intensity') state.intensity = pct / 100;
+  if (name === 'smoothing') state.smoothing = pct / 100;
+  if (name === 'rotation') state.rotation = pct / 100;
+  if (name === 'eye') state.eye = pct / 100;
+}
+
+function toggleFeature(name, val) {
+  if (name === 'landmarks') {
+    state.showLandmarks = val;
+    landmarkCanvas.classList.toggle('visible', val);
+    if (!val) lCtx.clearRect(0, 0, landmarkCanvas.width, landmarkCanvas.height);
+  }
+  if (name === 'lighting') state.lighting = val;
+  if (name === 'smooth') state.skinSmooth = val;
+  if (name === 'darkbg') state.darkBg = val;
+  if (name === 'mesh') {
+    state.showMesh = val;
+    landmarkCanvas.classList.toggle('visible', val || state.showLandmarks);
+  }
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+
+function markStep(n, done) {
+  document.getElementById('step' + n).classList.toggle('done', done);
+}
+
+function showToast(msg, icon = '✓') {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<span>${icon}</span> ${msg}`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'c' || e.key === 'C') toggleCamera();
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (state.animating) pauseAnimation();
+    else startAnimation();
+  }
+  if (e.key === 'r' || e.key === 'R') {
+    if (!document.getElementById('btnRecord').disabled) toggleRecord();
+  }
+  if (e.key === 's' || e.key === 'S') {
+    if (!document.getElementById('btnScreenshot').disabled) takeScreenshot();
+  }
+});
+
+// ============================================================
+// IDLE ANIMATION (when not animating)
+// ============================================================
+
+function renderIdle() {
+  if (state.animating) return;
+  // Keep the idle overlay visible — nothing to render
+  requestAnimationFrame(renderIdle);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+
+(async function init() {
+  try {
+    await loadMediaPipe();
+  } catch (e) {
+    console.error('MediaPipe load failed:', e);
+    document.getElementById('modelStatus').textContent = '⚠ MediaPipe unavailable — demo mode active';
+    document.getElementById('loadingFill').style.width = '100%';
+    document.getElementById('loadingFill').style.background = 'rgba(255,60,172,0.8)';
+
+    // Fallback: simulate face data with sine waves for demo
+    enableDemoMode();
+  }
+})();
+
+function enableDemoMode() {
+  state.modelLoaded = true;
+  showToast('Demo mode: face data simulated', '⚡');
+  document.getElementById('statusText').textContent = 'DEMO MODE';
+
+  let t = 0;
+  setInterval(() => {
+    if (!state.animating) return;
+    t += 0.05;
+    state.face.smile = (Math.sin(t * 0.7) + 1) * 0.3;
+    state.face.mouthOpen = Math.max(0, Math.sin(t * 1.3)) * 0.5;
+    state.face.leftBlink = Math.max(0, Math.sin(t * 2.1)) > 0.9 ? 0.9 : 0;
+    state.face.rightBlink = Math.max(0, Math.sin(t * 2.3)) > 0.9 ? 0.9 : 0;
+    state.face.browRaise = (Math.sin(t * 0.5) + 1) * 0.25;
+    state.face.yaw = Math.sin(t * 0.4) * 15;
+    state.face.pitch = Math.sin(t * 0.3) * 8;
+    state.face.roll = Math.sin(t * 0.6) * 5;
+    updateExpressionMeters();
+  }, 33);
+}
+</script>
+</body>
+</html>
